@@ -1,34 +1,45 @@
 # Audio Deepfake Detection
 
-Binary classification of audio samples as **bonafide** or **deepfake** using a 2D CNN on LFCC spectral features.
+A 2D CNN that labels an audio clip as bonafide or spoofed from LFCC spectral features. Course project for Deep Learning and Text Processing.
 
-## Model
+## Task
 
-The input features are pre-processed LFCC (Linear Frequency Cepstral Coefficients) including delta and delta-delta coefficients, represented as `[180, 321]` tensors (180 time frames × 321 feature dimensions). These are treated as single-channel 2D images.
+Binary anti-spoofing: each utterance is bonafide (genuine speech) or deepfake (synthetic or converted). This follows the ASVspoof setup, and the evaluation metric is Equal Error Rate (EER), the operating point where the false-acceptance rate equals the false-rejection rate. Lower is better: 0% is perfect, 50% is chance.
 
-**Architecture (`AudioCNN`):**
+## Features
+
+Inputs are pre-extracted LFCCs (Linear Frequency Cepstral Coefficients) with their delta and delta-delta coefficients, shaped `[180, 321]` (180 time frames by 321 feature dimensions) and treated as single-channel images.
+
+## Model (`AudioCNN`)
+
 - Conv2d(1→16, 3×3) → BatchNorm → ReLU → MaxPool2d(2×2)
 - Conv2d(16→32, 3×3) → BatchNorm → ReLU → MaxPool2d(2×2)
 - AdaptiveAvgPool2d(4×4) → Linear(512→1)
 
-**Training:**
-- Loss: `BCEWithLogitsLoss`
-- Optimizer: Adam (lr=0.001)
-- Epochs: 12
-- Training loss: 0.3111 → 0.0602
+Loss `BCEWithLogitsLoss`, Adam (lr 0.001), 12 epochs. The model trains on CPU; no GPU is required.
 
-**Evaluation metric:** Equal Error Rate (EER) — the point where false acceptance rate equals false rejection rate. Lower is better (0% = perfect, 50% = random).
+## Results
 
-## Data Format
+Training loss fell from 0.311 to 0.060 over 12 epochs. The test split was distributed without labels and graded by an autograder, so the test EER is not reproduced in this repo. `evaluation.py` computes EER from a prediction file and a labels file, so the score is reproducible on any labeled split:
 
-Features and labels are provided as `.pkl` files containing Pandas DataFrames:
+```bash
+python evaluation.py prediction.pkl data/dev/labels.pkl
+```
+
+The EER implementation in `evaluation.py` sorts the scores, builds the false-accept and false-reject curves, and reads off the crossover, with no dependency on an external metrics library.
+
+## Data
+
+<!-- TODO: cite the exact dataset. Course-provided, almost certainly an ASVspoof 2019 LA subset. Confirm before publishing. -->
+
+Pre-extracted LFCC features for a bonafide-vs-spoof anti-spoofing task, provided for the course. The feature files are not redistributed here. Features and labels are pickled Pandas DataFrames:
 
 | File | Columns | Notes |
 |---|---|---|
 | `features.pkl` | `uttid`, `features` | `features` is a `torch.Tensor` of shape `[180, 321]` |
 | `labels.pkl` | `uttid`, `label` | `label` is `1` (bonafide) or `0` (deepfake) |
 
-Expected directory structure:
+Expected layout:
 
 ```
 data/
@@ -41,18 +52,10 @@ data/
 
 ## Usage
 
-**Install dependencies:**
+Install dependencies:
+
 ```bash
 pip install -r requirements.txt
 ```
 
-**Train and run inference:** Open and run `deepfake_detection.ipynb` cell by cell. Update the paths in Cell 3 to point to your data directory.
-
-**Evaluate EER on a labeled set:**
-```bash
-python evaluation.py prediction.pkl data/dev/labels.pkl
-```
-
-## Requirements
-
-See `requirements.txt`. A GPU is not required — the notebook was developed and tested on CPU only.
+Open `deepfake_detection.ipynb`, set your data directory in the configuration cell near the top, and run the notebook top to bottom. It trains the model and writes `prediction.pkl`. Score a labeled split with `evaluation.py` as shown above.
